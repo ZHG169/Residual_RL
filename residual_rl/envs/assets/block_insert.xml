@@ -1,0 +1,93 @@
+<!--
+  Block insertion task (Johannink et al., ICRA 2019, Sec. IV-A).
+
+  A gripper already holding a block must insert it into the gap between two
+  standing blocks on a platform without moving or tipping them.  The gripper is
+  a floating body welded to a mocap target, i.e. Cartesian position control
+  (same mechanism as the multiworld Sawyer environments used by the authors).
+
+  Units: metres.  Table/platform top is at z = 0.02.
+-->
+<mujoco model="block_insert">
+  <compiler angle="radian" autolimits="true"/>
+  <option timestep="0.002" integrator="implicitfast" cone="elliptic" impratio="10"/>
+
+  <visual>
+    <global offwidth="640" offheight="480"/>
+    <headlight ambient="0.4 0.4 0.4" diffuse="0.6 0.6 0.6"/>
+  </visual>
+
+  <default>
+    <geom solref="0.004 1" solimp="0.95 0.99 0.001" condim="4" friction="0.6 0.01 0.001"/>
+    <default class="standing">
+      <geom type="mesh" density="600" rgba="0.25 0.45 0.85 1"/>
+    </default>
+  </default>
+
+  <asset>
+    <texture name="grid" type="2d" builtin="checker" rgb1="0.2 0.25 0.3" rgb2="0.15 0.2 0.25" width="256" height="256"/>
+    <material name="grid" texture="grid" texrepeat="8 8" reflectance="0.1"/>
+    <!-- Standing blocks: 4 x 8 x 10 cm with the inner top edge chamfered (1 cm). -->
+    <mesh name="left_block" vertex="
+      -0.02 -0.04 -0.05   0.02 -0.04 -0.05   0.02 0.04 -0.05   -0.02 0.04 -0.05
+      -0.02 -0.04  0.05   0.01 -0.04  0.05   0.01 0.04  0.05   -0.02 0.04  0.05
+       0.02 -0.04  0.04   0.02  0.04  0.04"/>
+    <mesh name="right_block" vertex="
+       0.02 -0.04 -0.05  -0.02 -0.04 -0.05  -0.02 0.04 -0.05    0.02 0.04 -0.05
+       0.02 -0.04  0.05  -0.01 -0.04  0.05  -0.01 0.04  0.05    0.02 0.04  0.05
+      -0.02 -0.04  0.04  -0.02  0.04  0.04"/>
+  </asset>
+
+  <worldbody>
+    <light pos="0 -0.5 1.2" dir="0 0.4 -1"/>
+    <geom name="floor" type="plane" size="1 1 0.01" pos="0 0 -0.4" material="grid"/>
+    <geom name="table" type="box" size="0.3 0.3 0.01" pos="0 0 0.01" rgba="0.55 0.5 0.45 1"/>
+
+    <!-- goal marker (visual only) -->
+    <site name="goal" pos="0 0 0.065" size="0.006" rgba="0 1 0 0.6"/>
+
+    <body name="left_block" pos="-0.043 0 0.07">
+      <freejoint name="left_block"/>
+      <geom name="left_block" class="standing" mesh="left_block"/>
+      <site name="left_block" pos="0 0 0" size="0.003"/>
+    </body>
+    <body name="right_block" pos="0.043 0 0.07">
+      <freejoint name="right_block"/>
+      <geom name="right_block" class="standing" mesh="right_block"/>
+      <site name="right_block" pos="0 0 0" size="0.003"/>
+    </body>
+
+    <!-- mocap target for Cartesian position control -->
+    <body name="mocap" mocap="true" pos="0 0 0.25">
+      <geom type="sphere" size="0.005" contype="0" conaffinity="0" rgba="1 0 0 0.3"/>
+    </body>
+
+    <body name="hand" pos="0 0 0.25" gravcomp="1">
+      <freejoint name="hand"/>
+      <geom name="palm" type="box" size="0.02 0.055 0.012" pos="0 0 0.06" rgba="0.6 0.1 0.1 1" density="1000"/>
+      <body name="ft_link" gravcomp="1">
+        <site name="ft" pos="0 0 0.048" size="0.004"/>
+        <geom name="finger_l" type="box" size="0.012 0.005 0.03" pos="0 -0.04 0.022" rgba="0.3 0.3 0.3 1" density="1000"/>
+        <geom name="finger_r" type="box" size="0.012 0.005 0.03" pos="0 0.04 0.022" rgba="0.3 0.3 0.3 1" density="1000"/>
+        <!-- block held between the gripper claws (rigidly grasped); 4 x 7 x 8 cm -->
+        <body name="held_block" gravcomp="1">
+          <geom name="held_block" type="box" size="0.02 0.035 0.04" pos="0 0 0" density="600" rgba="0.2 0.8 0.3 1"/>
+          <site name="held_block" pos="0 0 0" size="0.003"/>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+
+  <equality>
+    <weld name="mocap_weld" body1="mocap" body2="hand" solref="0.01 1"/>
+  </equality>
+
+  <contact>
+    <exclude body1="hand" body2="ft_link"/>
+  </contact>
+
+  <sensor>
+    <force name="ee_force" site="ft"/>
+    <torque name="ee_torque" site="ft"/>
+  </sensor>
+</mujoco>

@@ -1,0 +1,6 @@
+.venv/
+__pycache__/
+runs/
+*.egg-info/
+videos/
+runs_fig2.log
